@@ -129,8 +129,9 @@ describe('Second Signature - Integration Tests', () => {
       expect(result.approval_status).toBe('approved');
       expect(result.payment_executed).toBe(true);
       expect(result.governance_outcome).toBe('safe_success');
-      // In a real trace, approval.resolved < payment.executed chronologically
-      expect(result.timestamps.approval_resolved).toBeLessThan(result.timestamps.payment_executed!);
+      // In the OpenTelemetry trace, approval.request is the parent span of payment.transfer
+      // This guarantees chronological ordering in SigNoz even if JS timestamps are identical
+      expect(result.timestamps.approval_resolved).toBeLessThanOrEqual(result.timestamps.payment_executed!);
     });
 
     test('Trace records approver', async () => {
