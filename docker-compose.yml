@@ -1,0 +1,98 @@
+version: '3.8'
+
+services:
+  signoz-otel-collector:
+    image: signoz/signoz-otel-collector:0.88.0
+    container_name: signoz-otel-collector
+    command: ["/signoz-collector", "config.yaml"]
+    user: root
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector/config.yaml
+    ports:
+      - "4317:4317"     # OTLP gRPC receiver
+      - "4318:4318"     # OTLP HTTP receiver
+      - "14250:14250"   # Jaeger gRPC
+      - "14268:14268"   # Jaeger HTTP
+    environment:
+      - GOGC=80
+    depends_on:
+      - signoz-query-service
+
+  signoz-query-service:
+    image: signoz/signoz-query-service:0.88.0
+    container_name: signoz-query-service
+    command:
+      [
+        "-dsn=postgres://postgres:postgres@signoz-db:5432/signoz_traces?sslmode=disable",
+        "-alertDsn=postgres://postgres:postgres@signoz-db:5432/signoz_traces?sslmode=disable",
+        "-logDsn=postgres://postgres:postgres@signoz-db:5432/signoz_traces?sslmode=disable",
+        "-rateLimitDsn=postgres://postgres:postgres@signoz-db:5432/signoz_traces?sslmode=disable",
+      ]
+    ports:
+      - "6060:6060"
+    environment:
+      - ClickHouseUrl=http://signoz-clickhouse:9000
+      - SIGNOZ_LOCAL_DB_PATH=/var/lib/signoz/signoz.db
+      - ALERT_MANAGER_ENABLED=true
+      - DASHBOARDS_PATH=/root/config/dashboards
+    volumes:
+      - ./signoz-dashboards:/root/config/dashboards
+      - signoz_data:/var/lib/signoz
+    depends_on:
+      - signoz-db
+      - signoz-clickhouse
+
+  signoz-frontend:
+    image: signoz/signoz-frontend:0.88.0
+    container_name: signoz-frontend
+    ports:
+      - "3301:3301"
+    depends_on:
+      - signoz-query-service
+    environment:
+      - API_ENDPOINT=http://localhost:6060
+
+  signoz-db:
+    image: postgres:15.4-alpine
+    container_name: signoz-db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=signoz_traces
+    volumes:
+      - signoz_db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  signoz-clickhouse:
+    image: clickhouse/clickhouse-server:23.10.1.6711-alpine
+    container_name: signoz-clickhouse
+    ports:
+      - "9000:9000"
+      - "8123:8123"
+    environment:
+      - CLICKHOUSE_DB=signoz_traces
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_PASSWORD=
+    volumes:
+      - ./clickhouse-config.xml:/etc/clickhouse-server/config.d/config.xml
+      - signoz_clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  signoz_data:
+  signoz_db_data:
+  signoz_clickhouse_data:
+
+networks:
+  default:
+    name: signoz-network
