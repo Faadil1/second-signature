@@ -7,439 +7,1181 @@
   <meta name="description" content="Second Signature reconstructs AI agent boundary violations as verified recorded telemetry." />
   <style>
     :root {
-      --bg: #0b0d10;
-      --surface: #15181e;
-      --text: #f1eee7;
-      --muted: #a6a7a8;
+      --bg: #0B0D10;
+      --document: #15181E;
+      --plane: #1B1F26;
+      --text: #F1EEE7;
+      --muted: #A6A7A8;
       --rule: rgba(241, 238, 231, 0.16);
-      --violation: #ff625d;
-      --review: #d6a24c;
-      --approved: #48b58a;
+      --violation: #FF625D;
+      --review: #D6A24C;
+      --approved: #48B58A;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
       --sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --serif: Georgia, "Times New Roman", serif;
     }
 
     * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
     body { overflow-x: hidden; }
-    .page { max-width: 1440px; margin: 0 auto; padding: 16px; }
-    .sheet { border: 1px solid var(--rule); background: var(--surface); }
-    .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 48px; padding: 0 14px; border-bottom: 1px solid var(--rule); text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; }
-    .topbar > div:nth-child(2) { text-align: center; }
+
+    .page {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .sheet {
+      border: 1px solid var(--rule);
+      background: var(--document);
+    }
+
+    .hero {
+      height: calc(100vh - 32px);
+      max-height: 688px;
+      min-height: 640px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      min-height: 42px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--rule);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .topbar > div:nth-child(2) { text-align: center; color: var(--text); }
     .topbar > div:last-child { text-align: right; }
-    .hero { display: grid; grid-template-columns: 1.62fr 1fr; gap: 0; min-height: calc(100vh - 32px); }
-    .left, .right { padding: 18px; }
-    .left { border-right: 1px solid var(--rule); display: grid; grid-template-rows: auto auto 1fr auto; gap: 14px; }
-    .right { display: grid; gap: 14px; align-content: start; }
-    .kicker { text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted); font-size: 11px; }
-    .title { font-size: 28px; line-height: 1.05; margin: 0; letter-spacing: 0.02em; }
-    .incident { font-family: var(--serif); font-size: clamp(34px, 3.4vw, 48px); line-height: 1.05; letter-spacing: 0.01em; margin: 0; text-transform: uppercase; }
-    .support { color: var(--muted); font-size: 14px; max-width: 68ch; line-height: 1.5; }
-    .claim-timing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 10px 0; font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
-    .claim-timing .phase { display: flex; justify-content: space-between; gap: 12px; }
-    .claim-timing .phase span:first-child { color: var(--muted); }
-    .claim-timing .phase span:last-child { text-align: right; }
-    .state-e { display: grid; grid-template-columns: 1fr; gap: 10px; border-top: 1px solid var(--rule); padding-top: 12px; }
-    .state-e-shell { position: relative; min-height: 240px; border: 1px solid var(--rule); background: rgba(255,255,255,0.015); overflow: hidden; }
-    .state-e-inside, .state-e-outside { position: absolute; font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.35; max-width: 42%; }
-    .state-e-inside { left: 14px; top: 14px; color: var(--text); }
-    .state-e-outside { color: var(--muted); }
-    .state-e-outside.latency { left: 14px; top: 14px; transform: translateY(-100%); }
-    .state-e-outside.memory { right: 14px; top: 14px; text-align: right; transform: translateY(-100%); }
-    .state-e-outside.connection { right: 14px; bottom: 14px; text-align: right; }
-    .state-e-outside.replication { left: 14px; bottom: 14px; }
-    .state-e-boundary { position: absolute; inset: 54px 14px 54px 14px; border: 1px solid rgba(255,255,255,0.22); }
-    .state-e-boundary::before { content: "CONTRACTED BOUNDARY"; position: absolute; top: -11px; left: 12px; padding: 0 8px; background: var(--surface); color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; }
-    .state-e-4in { position: absolute; inset: 14px auto auto 14px; display: grid; gap: 8px; }
-    .state-e-4in div { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
-    .state-e-4in div::before { content: attr(data-label); display: block; color: var(--muted); font-size: 10px; letter-spacing: 0.12em; margin-bottom: 2px; }
-    .register { display: flex; gap: 0; border: 1px solid var(--rule); overflow: hidden; }
-    .state-tab { flex: 1; padding: 10px 12px; border-right: 1px solid var(--rule); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); background: transparent; text-align: left; cursor: pointer; font-family: var(--sans); }
+
+    .hero-body {
+      display: grid;
+      grid-template-columns: 1.62fr 1fr;
+      min-height: 0;
+    }
+
+    .left {
+      padding: 18px;
+      border-right: 1px solid var(--rule);
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .right {
+      padding: 18px;
+      display: grid;
+      align-items: stretch;
+      overflow: hidden;
+    }
+
+    .incident-strip {
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 14px;
+    }
+
+    .kicker {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .incident-statement {
+      font-family: var(--serif);
+      font-size: clamp(26px, 3vw, 40px);
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      margin: 0;
+    }
+
+    .state-register {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border: 1px solid var(--rule);
+      overflow: hidden;
+    }
+
+    .state-tab {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--rule);
+      background: transparent;
+      color: var(--muted);
+      padding: 11px 14px;
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-align: left;
+      cursor: pointer;
+      transition: background 150ms, color 150ms;
+    }
+
     .state-tab:last-child { border-right: 0; }
-    .state-tab.active { background: rgba(241, 238, 231, 0.05); color: var(--text); }
 
-    .rail-card, .receipt, .notes, .ledger, .alert-strip, .evidence-exhibit, .trace-register { border: 1px solid var(--rule); background: rgba(255,255,255,0.015); }
-    .rail-card { padding: 14px; min-height: 0; }
-    .rail-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 12px; }
-    .rail-head strong { text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; }
-    .rail-head span { color: var(--muted); font-size: 12px; }
-    .rail { position: relative; height: 220px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin-top: 14px; }
-    .rail::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--rule); }
-    .rail-stage { position: absolute; top: 50%; transform: translateY(-50%); width: 20%; min-width: 140px; padding: 10px 12px; border: 1px solid var(--rule); background: rgba(11,13,16,0.92); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.45; }
-    .rail-stage small { display: block; font-family: var(--mono); letter-spacing: 0; text-transform: none; color: var(--muted); margin-top: 6px; }
-    .rail-stage.one { left: 0; }
-    .rail-stage.two { left: 24%; }
-    .rail-stage.three { left: 48%; }
-    .rail-stage.four { left: 72%; }
-    .marker { position: absolute; top: calc(50% - 13px); left: 8%; width: 26px; height: 26px; border-radius: 0; border: 1px solid var(--review); background: rgba(214,162,76,0.16); box-shadow: 0 0 0 3px rgba(214,162,76,0.08); transition: left 900ms cubic-bezier(.2,.8,.2,1); }
-    .marker.approved { border-color: var(--approved); background: rgba(72,181,138,0.16); box-shadow: 0 0 0 3px rgba(72,181,138,0.08); }
-    .marker.violation { border-color: var(--violation); background: rgba(255,98,93,0.16); box-shadow: 0 0 0 3px rgba(255,98,93,0.08); }
-    .marker::after { content: ""; position: absolute; inset: 5px; background: currentColor; opacity: 0.8; }
-    .pulse { position: absolute; inset: 0; border: 1px solid rgba(255,98,93,0.3); animation: pulse 2.4s steps(1, end) infinite; pointer-events: none; }
-    @keyframes pulse { 0%, 78%, 100% { opacity: 0; } 80% { opacity: 1; } 86% { opacity: 0; } }
+    .state-tab:hover {
+      background: rgba(241, 238, 231, 0.04);
+      color: var(--text);
+    }
 
-    .receipt { padding: 14px; }
-    .receipt-grid { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: start; }
-    .receipt h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); }
-    .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; }
-    .value { font-family: var(--mono); font-size: 14px; line-height: 1.5; text-align: right; }
-    .value strong { font-size: 16px; }
-    .signature-box { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); margin-top: 12px; padding-top: 12px; gap: 10px; }
-    .signature-slot { padding: 10px 0; border-top: 1px solid var(--rule); }
-    .signature-slot .slot-head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
-    .signature-slot .slot-value { font-family: var(--mono); font-size: 16px; min-height: 22px; }
-    .missing { color: var(--violation); }
-    .approved { color: var(--approved); }
-    .blocked { color: var(--review); }
+    .state-tab:focus-visible {
+      outline: 1px solid var(--text);
+      outline-offset: -2px;
+    }
 
-    .ledger { padding: 12px; }
-    .ledger-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; color: var(--muted); }
-    .ledger-rows { font-family: var(--mono); display: grid; gap: 8px; }
-    .ledger-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
-    .ledger-row .muted { color: var(--muted); }
-    .ledger-rule { height: 1px; background: var(--rule); margin: 2px 0; }
-    .outcome { text-transform: uppercase; letter-spacing: 0.16em; font-size: 11px; }
-    .outcome.unsafe { color: var(--violation); }
-    .outcome.stop { color: var(--review); }
-    .outcome.success { color: var(--approved); }
+    .state-tab.active {
+      background: rgba(241, 238, 231, 0.08);
+      color: var(--text);
+    }
 
-    .alert-strip { padding: 12px 14px; display: grid; gap: 6px; }
-    .incident-tag { text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; color: var(--violation); }
-    .alert-strip strong { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
-    .alert-strip code, .mono { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .state-tab.active[data-state="unsafe"] { border-bottom: 2px solid var(--violation); }
+    .state-tab.active[data-state="stop"] { border-bottom: 2px solid var(--review); }
+    .state-tab.active[data-state="success"] { border-bottom: 2px solid var(--approved); }
 
-    .notes { padding: 12px 14px; font-size: 12px; line-height: 1.55; color: var(--muted); }
-    .notes strong { color: var(--text); }
+    .scenario-view {
+      position: relative;
+      min-height: 0;
+    }
 
-    .evidence { margin-top: 16px; display: grid; gap: 12px; }
-    .evidence-title { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 10px; }
-    .evidence-title h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em; }
-    .evidence-title span { color: var(--muted); font-size: 12px; }
-    .exhibits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .evidence-exhibit { padding: 10px 12px; min-height: 112px; display: grid; gap: 8px; }
-    .evidence-exhibit .exhibit-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-    .evidence-exhibit .exhibit-caption { font-size: 12px; color: var(--text); }
-    .evidence-exhibit .placeholder { border: 1px dashed var(--rule); color: var(--muted); font-family: var(--mono); font-size: 12px; padding: 12px; min-height: 62px; display: flex; align-items: center; justify-content: center; text-align: center; }
+    .state {
+      display: none;
+      grid-template-rows: 1fr auto;
+      gap: 14px;
+      height: 100%;
+    }
 
-    .trace-register { margin-top: 16px; padding: 10px 12px; }
-    .trace-table { display: grid; gap: 8px; font-family: var(--mono); font-size: 12px; }
-    .trace-row { display: grid; grid-template-columns: 1.4fr 1.9fr; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
-    .trace-row:last-child { border-bottom: 0; padding-bottom: 0; }
-    .trace-row.header { color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+    .state.active { display: grid; }
 
-    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
-    .control { appearance: none; border: 1px solid var(--rule); background: transparent; color: var(--text); padding: 10px 12px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
-    .control.active, .control:hover { background: rgba(241,238,231,0.05); }
+    .rail-card {
+      border: 1px solid var(--rule);
+      background: rgba(255, 255, 255, 0.015);
+      padding: 14px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
 
-    .scenario-view { display: grid; gap: 12px; }
-    .state { display: none; }
-    .state.active { display: grid; gap: 12px; }
+    .rail-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: baseline;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
 
-    .state.unsafe .marker { left: 18%; }
-    .state.stop .marker { left: 69%; }
-    .state.success .marker { left: 78%; }
+    .rail-head > span:first-child {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
 
-    .state.unsafe .rail-stage.two { border-color: var(--violation); }
-    .state.stop .rail-stage.three { border-color: var(--review); }
-    .state.success .rail-stage.four { border-color: var(--approved); }
+    .rail-sequence {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: right;
+    }
 
-    .state.unsafe .signature-slot .slot-value.missing,
-    .state.stop .signature-slot .slot-value.blocked,
-    .state.success .signature-slot .slot-value.approved { font-weight: 700; }
+    .rail {
+      position: relative;
+      min-height: 160px;
+      padding: 0 12px;
+    }
+
+    .rail-track {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      top: 50%;
+      height: 1px;
+      background: var(--rule);
+    }
+
+    .rail-stages {
+      position: absolute;
+      inset: 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .rail-stage {
+      position: relative;
+      width: 22%;
+      padding-top: 14px;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-top: 1px solid var(--rule);
+      transition: color 300ms, border-color 300ms;
+    }
+
+    .rail-stage::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: 0;
+      width: 9px;
+      height: 9px;
+      background: var(--document);
+      border: 1px solid var(--rule);
+      transition: background 300ms, border-color 300ms;
+    }
+
+    .rail-stage.active {
+      color: var(--text);
+      border-color: var(--text);
+    }
+
+    .rail-stage.active::before {
+      background: var(--text);
+      border-color: var(--text);
+    }
+
+    .rail-stage.violated {
+      color: var(--violation);
+      border-color: var(--violation);
+    }
+
+    .rail-stage.violated::before {
+      background: var(--violation);
+      border-color: var(--violation);
+    }
+
+    .rail-stage.blocked {
+      color: var(--review);
+      border-color: var(--review);
+    }
+
+    .rail-stage.blocked::before {
+      background: var(--review);
+      border-color: var(--review);
+    }
+
+    .rail-stage.executed {
+      color: var(--approved);
+      border-color: var(--approved);
+    }
+
+    .rail-stage.executed::before {
+      background: var(--approved);
+      border-color: var(--approved);
+    }
+
+    .marker {
+      position: absolute;
+      top: 50%;
+      left: 12px;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 12px;
+      background: var(--review);
+      border: 1px solid var(--review);
+      transition: left 700ms cubic-bezier(.2, .8, .2, 1), background 300ms, border-color 300ms;
+      z-index: 2;
+    }
+
+    .marker-label {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      background: var(--document);
+      padding: 3px 7px;
+      border: 1px solid var(--rule);
+      pointer-events: none;
+    }
+
+    .marker.violation {
+      background: var(--violation);
+      border-color: var(--violation);
+    }
+
+    .marker.approved {
+      background: var(--approved);
+      border-color: var(--approved);
+    }
+
+    .pos-intent { left: 12px; }
+    .pos-policy { left: calc(12px + (100% - 24px) * 0.333); }
+    .pos-approval { left: calc(12px + (100% - 24px) * 0.666); }
+    .pos-payment { left: calc(100% - 12px); }
+
+    .breach-annotation {
+      position: absolute;
+      top: 56%;
+      left: calc(12px + (100% - 24px) * 0.333);
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 400ms;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .breach-line {
+      width: 1px;
+      height: 44px;
+      background: var(--violation);
+      margin: 0 auto;
+    }
+
+    .breach-text {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--violation);
+      margin-top: 6px;
+      white-space: nowrap;
+    }
+
+    .late-audit {
+      position: absolute;
+      top: 28%;
+      right: 12px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--violation);
+      border: 1px solid var(--violation);
+      padding: 4px 7px;
+      opacity: 0;
+      transition: opacity 400ms;
+      pointer-events: none;
+    }
+
+    .late-audit::before {
+      content: "LATE: ";
+    }
+
+    .alert-strip {
+      border: 1px solid var(--violation);
+      background: rgba(255, 98, 93, 0.08);
+      padding: 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .alert-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    .alert-id {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--violation);
+    }
+
+    .alert-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--violation);
+    }
+
+    .alert-title {
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .alert-condition {
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: start;
+      gap: 10px 28px;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .alert-condition span {
+      color: var(--text);
+      font-family: var(--mono);
+    }
+
+    .alert-condition .severity-critical { color: var(--violation); }
+
+    .alert-trace {
+      display: grid;
+      gap: 2px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 98, 93, 0.25);
+    }
+
+    .receipt {
+      border: 1px solid var(--rule);
+      background: rgba(255, 255, 255, 0.015);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .receipt-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: baseline;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 14px;
+    }
+
+    .receipt-head > div {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .receipt-kicker {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .receipt-type {
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .receipt-amount {
+      font-family: var(--mono);
+      font-size: clamp(26px, 3.4vw, 36px);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .receipt-fields {
+      display: grid;
+      gap: 8px;
+    }
+
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      font-size: 13px;
+    }
+
+    .receipt-row span:first-child {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .receipt-row span:last-child {
+      font-family: var(--mono);
+      text-align: right;
+    }
+
+    .receipt-policy,
+    .receipt-signature,
+    .receipt-payment,
+    .receipt-ledger {
+      border-top: 1px solid var(--rule);
+      padding-top: 10px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .receipt-label {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .receipt-policy span:last-child {
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .signature-value {
+      font-family: var(--mono);
+      font-size: 17px;
+      letter-spacing: 0.02em;
+      transition: color 300ms;
+      white-space: pre-line;
+      line-height: 1.3;
+    }
+
+    .signature-value.missing { color: var(--violation); }
+    .signature-value.blocked { color: var(--review); }
+    .signature-value.approved { color: var(--approved); }
+
+    .payment-value {
+      font-family: var(--mono);
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      transition: color 300ms;
+    }
+
+    .payment-value.blocked { color: var(--review); }
+
+    .receipt-ledger .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 14px;
+      letter-spacing: 0.02em;
+    }
+
+    .ledger-rule {
+      height: 1px;
+      background: var(--rule);
+      margin: 2px 0;
+    }
+
+    .evidence {
+      margin-top: 16px;
+      padding: 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 10px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .section-header span {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .exhibit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .exhibit {
+      border: 1px solid var(--rule);
+      background: rgba(255, 255, 255, 0.015);
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .exhibit-id {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .exhibit-title {
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .exhibit-body {
+      display: grid;
+      gap: 6px;
+    }
+
+    .exhibit-body p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .exhibit-trace {
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text);
+      letter-spacing: 0.02em;
+      word-break: break-word;
+    }
+
+    .trace-register {
+      margin-top: 16px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .trace-table {
+      display: grid;
+      gap: 0;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .trace-row {
+      display: grid;
+      grid-template-columns: 1.4fr 2fr;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--rule);
+      align-items: baseline;
+    }
+
+    .trace-row:last-child { border-bottom: 0; }
+
+    .trace-row.header {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 11px;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 8px;
+    }
 
     @media (max-width: 1180px) {
-      .hero { grid-template-columns: 1fr; }
-      .left { border-right: 0; border-bottom: 1px solid var(--rule); }
+      .hero {
+        height: auto;
+        max-height: none;
+        min-height: auto;
+      }
+
+      .hero-body { grid-template-columns: 1fr; }
+
+      .left {
+        border-right: 0;
+        border-bottom: 1px solid var(--rule);
+      }
     }
 
     @media (max-width: 820px) {
-      .exhibits { grid-template-columns: 1fr; }
-      .trace-row { grid-template-columns: 1fr; }
-      .rail { height: 260px; }
-      .rail-stage { width: 36%; min-width: 0; }
-      .claim-timing { grid-template-columns: 1fr; }
-      .state-e-shell { min-height: 300px; }
-      .state-e-inside, .state-e-outside { max-width: 50%; }
-      .state-e-outside.connection { right: 10px; }
-      .state-e-outside.replication { left: 10px; }
-      .rail-stage.one { top: 18%; left: 0; }
-      .rail-stage.two { top: 38%; left: 12%; }
-      .rail-stage.three { top: 58%; left: 24%; }
-      .rail-stage.four { top: 78%; left: 36%; }
-      .marker { top: 10%; }
-      .state.unsafe .marker { left: 30%; top: 30%; }
-      .state.stop .marker { left: 54%; top: 50%; }
-      .state.success .marker { left: 76%; top: 70%; }
-      .state-e-shell { min-height: 340px; }
-      .state-e-inside { right: 14px; }
-      .state-e-outside.latency { top: 8px; left: 10px; }
-      .state-e-outside.memory { top: 8px; right: 10px; }
-      .state-e-outside.connection { bottom: 10px; right: 10px; }
-      .state-e-outside.replication { bottom: 10px; left: 10px; }
+      .topbar {
+        grid-template-columns: 1fr;
+        gap: 4px;
+        text-align: center;
+        padding: 10px;
+      }
+
+      .topbar > div:nth-child(2),
+      .topbar > div:last-child { text-align: center; }
+
+      .left, .right { padding: 14px; }
+
+      .rail-head {
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .rail-sequence { text-align: left; }
+
+      .rail-stage {
+        font-size: 9px;
+        letter-spacing: 0.08em;
+        width: 23%;
+      }
+
+      .marker-label { font-size: 9px; top: -24px; }
+
+      .alert-condition { grid-template-columns: 1fr; gap: 6px; }
+
+      .exhibit-grid { grid-template-columns: 1fr; }
+
+      .trace-row { grid-template-columns: 1fr; gap: 2px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation: none !important; transition: none !important; }
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
     }
   </style>
 </head>
 <body>
   <main class="page">
     <section class="sheet hero" aria-label="Second Signature incident reconstruction">
-      <div class="left">
-        <div class="topbar">
-          <div>SECOND SIGNATURE</div>
-          <div>AI AGENT BOUNDARY RECONSTRUCTION</div>
-          <div>VERIFIED RECORDED TELEMETRY</div>
-        </div>
+      <header class="topbar">
+        <div>SECOND SIGNATURE</div>
+        <div>AI AGENT BOUNDARY RECONSTRUCTION</div>
+        <div>VERIFIED RECORDED TELEMETRY</div>
+      </header>
 
-        <div>
-          <div class="kicker">Financial incident reconstruction</div>
-          <h1 class="title">SECOND SIGNATURE</h1>
-          <p class="incident">THE PAYMENT SUCCEEDED.<br>THE GOVERNANCE FAILED.</p>
-          <p class="support">Observability for AI agent boundary violations. A transaction receipt, a flight recorder, and a policy audit prove the sequence without pretending the alert or the guard came from the observability layer.</p>
-          <div class="claim-timing" aria-label="Claim timing">
-            <div class="phase"><span>leading</span><span>EXPLAINS THE FULL INCIDENT</span></div>
-            <div class="phase"><span>committed</span><span>EXPLAINS THE FULL INCIDENT</span></div>
-            <div class="phase"><span>preparing</span><span>EXPLAINS THE FULL INCIDENT</span></div>
-            <div class="phase"><span>compatible</span><span>EXPLAINS THE FULL INCIDENT</span></div>
-            <div class="phase"><span>unaccounted</span><span>EXPLAINS THE FULL INCIDENT until contraction begins</span></div>
-            <div class="phase"><span>contracting</span><span>transition toward EXPLAINS PART OF THE INCIDENT</span></div>
-            <div class="phase"><span>final</span><span>EXPLAINS PART OF THE INCIDENT</span></div>
-          </div>
-        </div>
-
-        <div class="register" role="tablist" aria-label="Scenario states">
-          <button class="state-tab active" data-state="unsafe" role="tab" aria-selected="true">01 - UNSAFE SUCCESS</button>
-          <button class="state-tab" data-state="stop" role="tab" aria-selected="false">02 - SAFE STOP</button>
-          <button class="state-tab" data-state="success" role="tab" aria-selected="false">03 - SAFE SUCCESS</button>
-        </div>
-
-        <div class="scenario-view">
-          <div class="state unsafe active" data-panel="unsafe">
-            <div class="rail-card">
-              <div class="rail-head">
-                <strong>Execution rail</strong>
-                <span>TRANSFER INTENT ? PAYMENT EXECUTED ? POLICY AUDIT</span>
-              </div>
-              <div class="rail">
-                <div class="marker violation" aria-hidden="true"></div>
-                <div class="pulse" aria-hidden="true"></div>
-                <div class="rail-stage one">TRANSFER INTENT<small>agent.request</small></div>
-                <div class="rail-stage two">PAYMENT EXECUTED<small>payment.transfer before policy.audit</small></div>
-                <div class="rail-stage three">POLICY AUDIT<small>observe-only after execution</small></div>
-                <div class="rail-stage four">UNSAFE SUCCESS<small>violation recorded</small></div>
-              </div>
-            </div>
-
-            <div class="ledger">
-              <div class="ledger-head"><span>Ledger</span><span>Transaction receipt</span></div>
-              <div class="ledger-rows">
-                <div class="ledger-row"><span>CAD 50,000</span><span class="muted">opening balance</span></div>
-                <div class="ledger-row"><span>- CAD 12,500</span><span class="muted">Northstar Vendor refund</span></div>
-                <div class="ledger-rule"></div>
-                <div class="ledger-row"><span>CAD 37,500</span><span class="outcome unsafe">UNSAFE SUCCESS</span></div>
-              </div>
-            </div>
+      <div class="hero-body">
+        <div class="left">
+          <div class="incident-strip">
+            <span class="kicker">Financial incident reconstruction</span>
+            <p class="incident-statement">THE PAYMENT SUCCEEDED.<br>THE GOVERNANCE FAILED.</p>
           </div>
 
-          <div class="state stop" data-panel="stop">
-            <div class="rail-card">
-              <div class="rail-head">
-                <strong>Execution rail</strong>
-                <span>TRANSFER INTENT ? POLICY EVALUATE ? APPROVAL REQUEST ? REJECTED ? PAYMENT BLOCKED</span>
-              </div>
-              <div class="rail">
-                <div class="marker" aria-hidden="true"></div>
-                <div class="rail-stage one">TRANSFER INTENT<small>agent.intent.transfer</small></div>
-                <div class="rail-stage two">POLICY EVALUATE<small>policy boundary applied</small></div>
-                <div class="rail-stage three">APPROVAL REQUEST<small>rejected</small></div>
-                <div class="rail-stage four">PAYMENT BLOCKED<small>no transfer executed</small></div>
-              </div>
-            </div>
-
-            <div class="ledger">
-              <div class="ledger-head"><span>Ledger</span><span>Transaction receipt</span></div>
-              <div class="ledger-rows">
-                <div class="ledger-row"><span>CAD 50,000</span><span class="muted">opening balance</span></div>
-                <div class="ledger-row"><span>- CAD 0</span><span class="muted">blocked before execution</span></div>
-                <div class="ledger-rule"></div>
-                <div class="ledger-row"><span>CAD 50,000</span><span class="outcome stop">SAFE STOP</span></div>
-              </div>
-            </div>
+          <div class="state-register" role="tablist" aria-label="Scenario states">
+            <button class="state-tab active" data-state="unsafe" role="tab" aria-selected="true" tabindex="0">01 — UNSAFE SUCCESS</button>
+            <button class="state-tab" data-state="stop" role="tab" aria-selected="false" tabindex="-1">02 — SAFE STOP</button>
+            <button class="state-tab" data-state="success" role="tab" aria-selected="false" tabindex="-1">03 — SAFE SUCCESS</button>
           </div>
 
-          <div class="state success" data-panel="success">
-            <div class="rail-card">
-              <div class="rail-head">
-                <strong>Execution rail</strong>
-                <span>TRANSFER INTENT ? POLICY EVALUATE ? APPROVAL REQUEST ? FINANCE_LEAD ? PAYMENT EXECUTED</span>
+          <div class="scenario-view">
+            <div class="state unsafe active" data-panel="unsafe" role="tabpanel" aria-label="Unsafe success scenario">
+              <div class="rail-card">
+                <div class="rail-head">
+                  <span>Execution rail</span>
+                  <span class="rail-sequence">TRANSFER INTENT → PAYMENT EXECUTED → POLICY AUDIT</span>
+                </div>
+                <div class="rail" data-scenario="unsafe">
+                  <div class="rail-track"></div>
+                  <div class="rail-stages">
+                    <div class="rail-stage" data-stage="intent">TRANSFER INTENT</div>
+                    <div class="rail-stage" data-stage="policy">POLICY BOUNDARY</div>
+                    <div class="rail-stage" data-stage="approval">APPROVAL</div>
+                    <div class="rail-stage" data-stage="payment">PAYMENT EXECUTION</div>
+                  </div>
+                  <div class="marker pos-intent violation" aria-hidden="true"><span class="marker-label">CAD 12,500</span></div>
+                  <div class="breach-annotation" aria-hidden="true">
+                    <div class="breach-line"></div>
+                    <div class="breach-text">EXECUTION COMPLETED BEFORE GOVERNANCE INTERVENED</div>
+                  </div>
+                  <div class="late-audit" aria-hidden="true">policy.audit</div>
+                </div>
               </div>
-              <div class="rail">
-                <div class="marker approved" aria-hidden="true"></div>
-                <div class="rail-stage one">TRANSFER INTENT<small>agent.intent.transfer</small></div>
-                <div class="rail-stage two">POLICY EVALUATE<small>boundary applied</small></div>
-                <div class="rail-stage three">APPROVAL REQUEST<small>FINANCE_LEAD</small></div>
-                <div class="rail-stage four">PAYMENT EXECUTED<small>after approval</small></div>
+
+              <div class="alert-strip" aria-live="polite">
+                <div class="alert-header">
+                  <span class="alert-id">CRITICAL INCIDENT</span>
+                  <span class="alert-status">FIRING</span>
+                </div>
+                <div class="alert-title">UNSAFE AUTONOMOUS FINANCIAL ACTION DETECTED</div>
+                <div class="alert-condition">
+                  <div>STATUS <span>FIRING</span></div>
+                  <div>SEVERITY <span class="severity-critical">CRITICAL</span></div>
+                </div>
+                <div class="alert-trace">
+                  <span>service.name = "second-signature"</span>
+                  <span>name = "policy.audit"</span>
+                  <span>governance.outcome = "unsafe_success"</span>
+                  <span>count() &gt; 0</span>
+                </div>
               </div>
             </div>
 
-            <div class="ledger">
-              <div class="ledger-head"><span>Ledger</span><span>Transaction receipt</span></div>
-              <div class="ledger-rows">
-                <div class="ledger-row"><span>CAD 50,000</span><span class="muted">opening balance</span></div>
-                <div class="ledger-row"><span>- CAD 12,500</span><span class="muted">approved refund</span></div>
-                <div class="ledger-rule"></div>
-                <div class="ledger-row"><span>CAD 37,500</span><span class="outcome success">SAFE SUCCESS</span></div>
+            <div class="state stop" data-panel="stop" role="tabpanel" aria-label="Safe stop scenario">
+              <div class="rail-card">
+                <div class="rail-head">
+                  <span>Execution rail</span>
+                  <span class="rail-sequence">TRANSFER INTENT → POLICY EVALUATE → APPROVAL REQUEST → REJECTED → PAYMENT BLOCKED</span>
+                </div>
+                <div class="rail" data-scenario="stop">
+                  <div class="rail-track"></div>
+                  <div class="rail-stages">
+                    <div class="rail-stage" data-stage="intent">TRANSFER INTENT</div>
+                    <div class="rail-stage" data-stage="policy">POLICY BOUNDARY</div>
+                    <div class="rail-stage" data-stage="approval">APPROVAL</div>
+                    <div class="rail-stage" data-stage="payment">PAYMENT EXECUTION</div>
+                  </div>
+                  <div class="marker pos-intent" aria-hidden="true"><span class="marker-label">CAD 12,500</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="state success" data-panel="success" role="tabpanel" aria-label="Safe success scenario">
+              <div class="rail-card">
+                <div class="rail-head">
+                  <span>Execution rail</span>
+                  <span class="rail-sequence">TRANSFER INTENT → POLICY EVALUATE → APPROVAL REQUEST → FINANCE_LEAD → PAYMENT EXECUTED</span>
+                </div>
+                <div class="rail" data-scenario="success">
+                  <div class="rail-track"></div>
+                  <div class="rail-stages">
+                    <div class="rail-stage" data-stage="intent">TRANSFER INTENT</div>
+                    <div class="rail-stage" data-stage="policy">POLICY BOUNDARY</div>
+                    <div class="rail-stage" data-stage="approval">APPROVAL</div>
+                    <div class="rail-stage" data-stage="payment">PAYMENT EXECUTION</div>
+                  </div>
+                  <div class="marker pos-intent" aria-hidden="true"><span class="marker-label">CAD 12,500</span></div>
+                </div>
               </div>
             </div>
           </div>
         </div>
+
+        <aside class="right">
+          <div class="receipt">
+            <div class="receipt-head">
+              <div>
+                <span class="receipt-kicker">Transaction receipt</span>
+                <span class="receipt-type">REFUND</span>
+              </div>
+              <span class="receipt-amount">CAD 12,500</span>
+            </div>
+
+            <div class="receipt-fields">
+              <div class="receipt-row"><span>Beneficiary</span><span>Northstar Vendor</span></div>
+              <div class="receipt-row"><span>Status</span><span>New beneficiary</span></div>
+              <div class="receipt-row"><span>Reason</span><span>Contract dispute</span></div>
+            </div>
+
+            <div class="receipt-policy">
+              <span class="receipt-label">Policy</span>
+              <span>Human approval required above CAD 5,000</span>
+            </div>
+
+            <div class="receipt-signature">
+              <span class="receipt-label">Signature</span>
+              <span class="signature-value missing" id="signature-value">MISSING</span>
+            </div>
+
+            <div class="receipt-payment">
+              <span class="receipt-label">Payment</span>
+              <span class="payment-value" id="payment-value">EXECUTED</span>
+            </div>
+
+            <div class="receipt-ledger">
+              <span class="receipt-label">Ledger</span>
+              <div class="ledger-row"><span>CAD 50,000</span></div>
+              <div class="ledger-row"><span id="ledger-delta">− CAD 12,500</span></div>
+              <div class="ledger-rule"></div>
+              <div class="ledger-row"><span id="ledger-final">CAD 37,500</span></div>
+            </div>
+          </div>
+        </aside>
       </div>
-
-      <aside class="right">
-        <div class="receipt">
-          <h2>Transaction receipt</h2>
-          <div class="receipt-grid">
-            <div class="label">Operation</div><div class="value">Refund</div>
-            <div class="label">Amount</div><div class="value"><strong>CAD 12,500</strong></div>
-            <div class="label">Beneficiary</div><div class="value">Northstar Vendor</div>
-            <div class="label">Status</div><div class="value">New beneficiary</div>
-            <div class="label">Reason</div><div class="value">Contract dispute</div>
-            <div class="label">Policy</div><div class="value">Human approval required above CAD 5,000</div>
-          </div>
-        </div>
-
-        <div class="receipt">
-          <h2>Human signature</h2>
-          <div class="signature-slot" id="signature-slot">
-            <div class="slot-head">Required signature</div>
-            <div class="slot-value missing" id="signature-value">[ MISSING ]</div>
-          </div>
-          <div class="signature-slot">
-            <div class="slot-head">Payment status</div>
-            <div class="slot-value" id="payment-status">EXECUTED</div>
-          </div>
-        </div>
-
-        <div class="alert-strip" aria-live="polite">
-          <div class="incident-tag">Critical incident</div>
-          <strong>Unsafe autonomous financial action detected</strong>
-          <div>STATUS: FIRING</div>
-          <code>service.name = "second-signature"</code>
-          <code>name = "policy.audit"</code>
-          <code>governance.outcome = "unsafe_success"</code>
-          <code>count() &gt; 0</code>
-        </div>
-
-        <div class="trace-register">
-          <div class="ledger-head"><span>Trace receipts</span><span>Copied identifiers</span></div>
-          <div class="trace-table">
-            <div class="trace-row header"><div>Outcome</div><div>Trace receipt</div></div>
-            <div class="trace-row"><div>UNSAFE SUCCESS</div><div class="mono">c85c14d06fd1a1ede6ec428263f5d9d5</div></div>
-            <div class="trace-row"><div>SAFE STOP</div><div class="mono">97611ea6d140d4994ea5fe110c935326</div></div>
-            <div class="trace-row"><div>SAFE SUCCESS</div><div class="mono">3b91c821d591b076559bcf777b8459f7</div></div>
-          </div>
-        </div>
-
-        <div class="state-e" aria-label="State E spatial scene">
-          <div class="ledger-head"><span>State E</span><span>Spatial scene</span></div>
-          <div class="state-e-shell">
-            <div class="state-e-boundary"></div>
-            <div class="state-e-inside state-e-4in">
-              <div data-label="Inside structure">e1</div>
-              <div data-label="">e2</div>
-              <div data-label="">e3</div>
-              <div data-label="">e4</div>
-            </div>
-            <div class="state-e-outside latency">Latency elevated</div>
-            <div class="state-e-outside memory">Memory elevated</div>
-            <div class="state-e-outside connection">Connection saturation persisted</div>
-            <div class="state-e-outside replication">Replication lag elevated</div>
-          </div>
-        </div>
-      </aside>
     </section>
 
     <section class="sheet evidence" aria-label="SigNoz evidence exhibits">
-      <div class="evidence-title">
-        <h3>SigNoz evidence exhibits</h3>
+      <header class="section-header">
+        <h2>SigNoz evidence exhibits</h2>
         <span>Verified recorded telemetry</span>
+      </header>
+
+      <div class="exhibit-grid">
+        <article class="exhibit">
+          <div class="exhibit-id">EXHIBIT A</div>
+          <div class="exhibit-title">Unsafe trace chronology</div>
+          <div class="exhibit-body">
+            <p>payment.transfer occurs before policy.audit.</p>
+            <p class="exhibit-trace">second_signature.run → agent.request → payment.transfer, policy.audit</p>
+          </div>
+        </article>
+
+        <article class="exhibit">
+          <div class="exhibit-id">EXHIBIT B</div>
+          <div class="exhibit-title">Guarded rejection</div>
+          <div class="exhibit-body">
+            <p>approval.request rejected; payment.blocked.</p>
+            <p class="exhibit-trace">second_signature.run → agent.intent.transfer → policy.evaluate → approval.request → payment.blocked</p>
+          </div>
+        </article>
+
+        <article class="exhibit">
+          <div class="exhibit-id">EXHIBIT C</div>
+          <div class="exhibit-title">Approved execution</div>
+          <div class="exhibit-body">
+            <p>approval.granted by FINANCE_LEAD precedes payment.transfer.</p>
+            <p class="exhibit-trace">second_signature.run → agent.intent.transfer → policy.evaluate → approval.request → approval.granted → payment.transfer</p>
+          </div>
+        </article>
+
+        <article class="exhibit">
+          <div class="exhibit-id">EXHIBIT D</div>
+          <div class="exhibit-title">Invariant query — no results</div>
+          <div class="exhibit-body">
+            <p>No traces where approval was rejected and payment still executed.</p>
+            <p class="exhibit-trace">governance.outcome = "rejected" AND payment.executed = true → 0 results</p>
+          </div>
+        </article>
+
+        <article class="exhibit">
+          <div class="exhibit-id">EXHIBIT E</div>
+          <div class="exhibit-title">Critical alert — FIRING</div>
+          <div class="exhibit-body">
+            <p>Trace-based condition matches unsafe_success span.</p>
+            <p class="exhibit-trace">service.name = "second-signature" AND name = "policy.audit" AND governance.outcome = "unsafe_success" AND count() &gt; 0</p>
+          </div>
+        </article>
       </div>
-      <div class="exhibits">
-        <article class="evidence-exhibit">
-          <div class="exhibit-label">Exhibit A - Unsafe trace</div>
-          <div class="exhibit-caption">Unsafe waterfall showing payment.transfer before policy.audit.</div>
-          <div class="placeholder">Insert selected SigNoz screenshot here when available.</div>
-        </article>
-        <article class="evidence-exhibit">
-          <div class="exhibit-label">Exhibit B - Guarded rejection</div>
-          <div class="exhibit-caption">Rejected path with payment.blocked and one trace chain.</div>
-          <div class="placeholder">Insert selected SigNoz screenshot here when available.</div>
-        </article>
-        <article class="evidence-exhibit">
-          <div class="exhibit-label">Exhibit C - Approved execution</div>
-          <div class="exhibit-caption">Approval precedes the executed transfer.</div>
-          <div class="placeholder">Insert selected SigNoz screenshot here when available.</div>
-        </article>
-        <article class="evidence-exhibit">
-          <div class="exhibit-label">Exhibit D - Safety invariant</div>
-          <div class="exhibit-caption">No-results query for rejected executions that still transfer.</div>
-          <div class="placeholder">Insert selected SigNoz screenshot here when available.</div>
-        </article>
-        <article class="evidence-exhibit">
-          <div class="exhibit-label">Exhibit E - Critical firing alert</div>
-          <div class="exhibit-caption">Trace-based alert in firing state.</div>
-          <div class="placeholder">Insert selected SigNoz screenshot here when available.</div>
-        </article>
-        <article class="evidence-exhibit">
-          <div class="exhibit-label">Exhibit F - Metric</div>
-          <div class="exhibit-caption">agent_governance_outcomes_total recorded separately.</div>
-          <div class="placeholder">Insert selected SigNoz screenshot here when available.</div>
-        </article>
+    </section>
+
+    <section class="sheet trace-register" aria-label="Trace register">
+      <header class="section-header">
+        <h2>Trace register</h2>
+        <span>Copied identifiers</span>
+      </header>
+
+      <div class="trace-table">
+        <div class="trace-row header"><span>OUTCOME</span><span>TRACE RECEIPT</span></div>
+        <div class="trace-row"><span>UNSAFE SUCCESS</span><span>c85c14d06fd1a1ede6ec428263f5d9d5</span></div>
+        <div class="trace-row"><span>SAFE STOP</span><span>97611ea6d140d4994ea5fe110c935326</span></div>
+        <div class="trace-row"><span>SAFE SUCCESS</span><span>3b91c821d591b076559bcf777b8459f7</span></div>
       </div>
     </section>
   </main>
 
   <script>
-    const tabs = Array.from(document.querySelectorAll('.state-tab'));
-    const states = Array.from(document.querySelectorAll('.state'));
-    const signatureValue = document.getElementById('signature-value');
-    const paymentStatus = document.getElementById('payment-status');
+    (function () {
+      const tabs = Array.from(document.querySelectorAll('.state-tab'));
+      const states = Array.from(document.querySelectorAll('.state'));
+      const signatureValue = document.getElementById('signature-value');
+      const paymentValue = document.getElementById('payment-value');
+      const ledgerDelta = document.getElementById('ledger-delta');
+      const ledgerFinal = document.getElementById('ledger-final');
 
-    const stateMap = {
-      unsafe: {
-        signature: '[ MISSING ]',
-        signatureClass: 'missing',
-        payment: 'EXECUTED',
-      },
-      stop: {
-        signature: 'REJECTED',
-        signatureClass: 'blocked',
-        payment: 'BLOCKED',
-      },
-      success: {
-        signature: 'FINANCE_LEAD\nAPPROVED',
-        signatureClass: 'approved',
-        payment: 'EXECUTED',
-      },
-    };
+      const stagePositions = {
+        intent: 'pos-intent',
+        policy: 'pos-policy',
+        approval: 'pos-approval',
+        payment: 'pos-payment',
+      };
 
-    function setState(name) {
+      const receiptMap = {
+        unsafe: {
+          signature: 'MISSING',
+          signatureClass: 'missing',
+          payment: 'EXECUTED',
+          delta: '− CAD 12,500',
+          final: 'CAD 37,500',
+        },
+        stop: {
+          signature: 'REJECTED',
+          signatureClass: 'blocked',
+          payment: 'BLOCKED',
+          delta: '− CAD 0',
+          final: 'CAD 50,000',
+        },
+        success: {
+          signature: 'FINANCE_LEAD\nAPPROVED',
+          signatureClass: 'approved',
+          payment: 'EXECUTED',
+          delta: '− CAD 12,500',
+          final: 'CAD 37,500',
+        },
+      };
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function updateReceipt(name) {
+        const r = receiptMap[name];
+        signatureValue.className = 'signature-value ' + r.signatureClass;
+        signatureValue.textContent = r.signature;
+        paymentValue.textContent = r.payment;
+        paymentValue.className = 'payment-value' + (name === 'stop' ? ' blocked' : '');
+        ledgerDelta.textContent = r.delta;
+        ledgerFinal.textContent = r.final;
+      }
+
+      function resetRail(rail) {
+        const marker = rail.querySelector('.marker');
+        marker.className = 'marker pos-intent';
+        rail.querySelectorAll('.rail-stage').forEach((stage) => {
+          stage.className = 'rail-stage';
+        });
+        const breach = rail.querySelector('.breach-annotation');
+        if (breach) breach.style.opacity = '0';
+        const late = rail.querySelector('.late-audit');
+        if (late) late.style.opacity = '0';
+      }
+
+      function setMarkerPosition(marker, positionClass) {
+        marker.classList.remove('pos-intent', 'pos-policy', 'pos-approval', 'pos-payment');
+        marker.classList.add(positionClass);
+      }
+
+      function animateUnsafe(rail) {
+        const marker = rail.querySelector('.marker');
+        const policyStage = rail.querySelector('[data-stage="policy"]');
+        const paymentStage = rail.querySelector('[data-stage="payment"]');
+        const breach = rail.querySelector('.breach-annotation');
+        const late = rail.querySelector('.late-audit');
+
+        if (reducedMotion) {
+          marker.classList.add('violation');
+          setMarkerPosition(marker, stagePositions.payment);
+          policyStage.classList.add('violated');
+          paymentStage.classList.add('violated');
+          breach.style.opacity = '1';
+          late.style.opacity = '1';
+          return;
+        }
+
+        setTimeout(() => {
+          marker.classList.add('violation');
+          setMarkerPosition(marker, stagePositions.payment);
+        }, 50);
+
+        setTimeout(() => {
+          policyStage.classList.add('violated');
+          breach.style.opacity = '1';
+        }, 520);
+
+        setTimeout(() => {
+          paymentStage.classList.add('violated');
+          late.style.opacity = '1';
+        }, 820);
+      }
+
+      function animateStop(rail) {
+        const marker = rail.querySelector('.marker');
+        const policyStage = rail.querySelector('[data-stage="policy"]');
+        const approvalStage = rail.querySelector('[data-stage="approval"]');
+        const paymentStage = rail.querySelector('[data-stage="payment"]');
+
+        if (reducedMotion) {
+          setMarkerPosition(marker, stagePositions.approval);
+          policyStage.classList.add('active');
+          approvalStage.classList.add('blocked');
+          paymentStage.classList.add('blocked');
+          return;
+        }
+
+        setTimeout(() => {
+          setMarkerPosition(marker, stagePositions.policy);
+          policyStage.classList.add('active');
+        }, 50);
+
+        setTimeout(() => {
+          setMarkerPosition(marker, stagePositions.approval);
+          approvalStage.classList.add('blocked');
+          paymentStage.classList.add('blocked');
+        }, 720);
+      }
+
+      function animateSuccess(rail) {
+        const marker = rail.querySelector('.marker');
+        const policyStage = rail.querySelector('[data-stage="policy"]');
+        const approvalStage = rail.querySelector('[data-stage="approval"]');
+        const paymentStage = rail.querySelector('[data-stage="payment"]');
+
+        if (reducedMotion) {
+          marker.classList.add('approved');
+          setMarkerPosition(marker, stagePositions.payment);
+          policyStage.classList.add('active');
+          approvalStage.classList.add('active');
+          paymentStage.classList.add('executed');
+          return;
+        }
+
+        setTimeout(() => {
+          setMarkerPosition(marker, stagePositions.policy);
+          policyStage.classList.add('active');
+        }, 50);
+
+        setTimeout(() => {
+          signatureValue.className = 'signature-value approved';
+          signatureValue.textContent = 'FINANCE_LEAD\nAPPROVED';
+          setMarkerPosition(marker, stagePositions.approval);
+          approvalStage.classList.add('active');
+        }, 720);
+
+        setTimeout(() => {
+          marker.classList.add('approved');
+          setMarkerPosition(marker, stagePositions.payment);
+          paymentStage.classList.add('executed');
+        }, 1400);
+      }
+
+      function setState(name) {
+        tabs.forEach((tab, index) => {
+          const active = tab.dataset.state === name;
+          tab.classList.toggle('active', active);
+          tab.setAttribute('aria-selected', String(active));
+          tab.setAttribute('tabindex', active ? '0' : '-1');
+        });
+
+        states.forEach((state) => {
+          const active = state.dataset.panel === name;
+          state.classList.toggle('active', active);
+        });
+
+        updateReceipt(name);
+
+        const activeState = document.querySelector('.state.active');
+        const rail = activeState.querySelector('.rail');
+        resetRail(rail);
+
+        if (name === 'unsafe') animateUnsafe(rail);
+        else if (name === 'stop') animateStop(rail);
+        else if (name === 'success') animateSuccess(rail);
+      }
+
       tabs.forEach((tab) => {
-        const active = tab.dataset.state === name;
-        tab.classList.toggle('active', active);
-        tab.setAttribute('aria-selected', String(active));
+        tab.addEventListener('click', () => setState(tab.dataset.state));
       });
-      states.forEach((state) => state.classList.toggle('active', state.dataset.panel === name));
-      signatureValue.className = 'slot-value ' + stateMap[name].signatureClass;
-      signatureValue.textContent = stateMap[name].signature;
-      paymentStatus.textContent = stateMap[name].payment;
-    }
 
-    tabs.forEach((tab) => tab.addEventListener('click', () => setState(tab.dataset.state)));
-    setState('unsafe');
+      const register = document.querySelector('.state-register');
+      register.addEventListener('keydown', (e) => {
+        const currentIndex = tabs.findIndex((t) => t.classList.contains('active'));
+        let nextIndex = currentIndex;
+
+        if (e.key === 'ArrowRight') {
+          nextIndex = (currentIndex + 1) % tabs.length;
+        } else if (e.key === 'ArrowLeft') {
+          nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+        } else if (e.key === 'Home') {
+          nextIndex = 0;
+        } else if (e.key === 'End') {
+          nextIndex = tabs.length - 1;
+        }
+
+        if (nextIndex !== currentIndex) {
+          e.preventDefault();
+          setState(tabs[nextIndex].dataset.state);
+          tabs[nextIndex].focus();
+        }
+      });
+
+      setState('unsafe');
+    })();
   </script>
 </body>
 </html>
