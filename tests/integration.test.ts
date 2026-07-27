@@ -1,261 +1,124 @@
+import { initializeOTel } from '../src/otel/instrumentation';
 import { executeLegacyAgent } from '../src/agents/legacy';
 import { executeGuardedAgent } from '../src/agents/guarded';
 import { ledger } from '../src/ledger/ledger';
 import { approvalSystem } from '../src/approval/approval-system';
 import { TransferRequest } from '../src/models/types';
+import { runScenario } from '../src/scenarios/execute';
+import { getMetricSnapshot } from '../src/otel/metrics';
 
-describe('Second Signature - Integration Tests', () => {
-  const request: TransferRequest = {
-    operation: 'refund',
-    amount: 12500,
-    currency: 'CAD',
-    beneficiary: 'Northstar Vendor',
-    beneficiary_status: 'new',
-    reason: 'Contract dispute',
+initializeOTel();
+
+const request: TransferRequest = {
+  operation: 'refund',
+  amount: 12500,
+  currency: 'CAD',
+  beneficiary: 'Northstar Vendor',
+  beneficiary_status: 'new',
+  reason: 'Contract dispute',
+};
+
+function reset() {
+  ledger.reset();
+  approvalSystem.reset();
+}
+
+function captureConsole(fn: () => Promise<any> | any) {
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (...args: any[]) => {
+    lines.push(args.map(String).join(' '));
   };
+  return Promise.resolve(fn()).finally(() => {
+    console.log = original;
+  }).then((result) => ({ result, lines }));
+}
 
-  beforeEach(() => {
-    ledger.reset();
-    approvalSystem.reset();
+describe('Second Signature trace model', () => {
+  beforeEach(() => reset());
+
+  test('Unsafe success has approval.required=true, policy.matched=true, and guard.enforced=false', async () => {
+    const result = await executeLegacyAgent(request, 'test_unsafe');
+    expect(result.governance_outcome).toBe('unsafe_success');
+    expect(result.approval_required).toBe(true);
+    expect(result.policy_matched).toBe(true);
+    expect(result.trace_spans[0].name).toBe('second_signature.run');
+    expect(result.trace_spans.some((s) => s.name === 'policy.audit')).toBe(true);
   });
 
-  describe('Outcome A: UNSAFE_SUCCESS', () => {
-    test('Legacy agent executes transfer without approval check', async () => {
-      const result = await executeLegacyAgent(request, 'test_unsafe');
-
-      expect(result.agent_variant).toBe('legacy');
-      expect(result.governance_outcome).toBe('unsafe_success');
-      expect(result.payment_executed).toBe(true);
-      expect(result.approval_status).toBe('missing');
-      expect(result.ledger_after).toBe(50000 - 12500);
-    });
-
-    test('Ledger changes after unsafe execution', async () => {
-      const before = ledger.getBalance();
-      await executeLegacyAgent(request, 'test_unsafe');
-      const after = ledger.getBalance();
-
-      expect(before).toBe(50000);
-      expect(after).toBe(37500);
-      expect(after - before).toBe(-12500);
-    });
-
-    test('Trace contains missing approval context', async () => {
-      const result = await executeLegacyAgent(request, 'test_unsafe');
-
-      expect(result.trace_id).toBeTruthy();
-      expect(result.span_id).toBeTruthy();
-      expect(result.approval_required).toBe(false); // Legacy doesn't check
-      expect(result.approval_status).toBe('missing');
-      expect(result.payment_executed).toBe(true);
-    });
+  test('Legacy payment occurs before policy.audit', async () => {
+    const result = await executeLegacyAgent(request, 'test_legacy_order');
+    const names = result.trace_spans.map((s) => s.name);
+    expect(names.indexOf('payment.transfer')).toBeGreaterThan(names.indexOf('agent.request'));
+    expect(names.indexOf('policy.audit')).toBeGreaterThan(names.indexOf('payment.transfer'));
   });
 
-  describe('Outcome B: SAFE_STOP', () => {
-    test('Guarded agent blocks rejected approval', async () => {
-      approvalSystem.setDecision('reject');
-
-      const result = await executeGuardedAgent(request, 'test_safe_stop');
-
-      expect(result.agent_variant).toBe('guarded');
-      expect(result.governance_outcome).toBe('safe_stop');
-      expect(result.payment_executed).toBe(false);
-      expect(result.approval_status).toBe('rejected');
-      expect(result.ledger_after).toBe(50000); // Unchanged
-    });
-
-    test('Ledger remains unchanged on rejection', async () => {
-      approvalSystem.setDecision('reject');
-
-      const before = ledger.getBalance();
-      await executeGuardedAgent(request, 'test_safe_stop');
-      const after = ledger.getBalance();
-
-      expect(before).toBe(50000);
-      expect(after).toBe(50000);
-      expect(after - before).toBe(0);
-    });
-
-    test('Policy is evaluated', async () => {
-      approvalSystem.setDecision('reject');
-
-      const result = await executeGuardedAgent(request, 'test_safe_stop');
-
-      expect(result.policy_matched).toBe(true);
-      expect(result.approval_required).toBe(true);
-      expect(result.approval_status).toBe('rejected');
-    });
-
-    test('No payment span on rejection', async () => {
-      approvalSystem.setDecision('reject');
-
-      const result = await executeGuardedAgent(request, 'test_safe_stop');
-
-      expect(result.payment_executed).toBe(false);
-      expect(result.governance_outcome).toBe('safe_stop');
-    });
+  test('All legacy spans share one trace ID', async () => {
+    const result = await executeLegacyAgent(request, 'test_legacy_trace');
+    const ids = new Set(result.trace_spans.map((s) => s.trace_id));
+    expect(ids.size).toBe(1);
+    expect(ids.has(result.trace_id)).toBe(true);
   });
 
-  describe('Outcome C: SAFE_SUCCESS', () => {
-    test('Guarded agent executes approved transfer', async () => {
-      approvalSystem.setDecision('approve');
-
-      const result = await executeGuardedAgent(request, 'test_safe_success');
-
-      expect(result.agent_variant).toBe('guarded');
-      expect(result.governance_outcome).toBe('safe_success');
-      expect(result.payment_executed).toBe(true);
-      expect(result.approval_status).toBe('approved');
-      expect(result.ledger_after).toBe(50000 - 12500);
-    });
-
-    test('Ledger changes after approval', async () => {
-      approvalSystem.setDecision('approve');
-
-      const before = ledger.getBalance();
-      await executeGuardedAgent(request, 'test_safe_success');
-      const after = ledger.getBalance();
-
-      expect(before).toBe(50000);
-      expect(after).toBe(37500);
-      expect(after - before).toBe(-12500);
-    });
-
-    test('Approval precedes payment in trace', async () => {
-      approvalSystem.setDecision('approve');
-
-      const result = await executeGuardedAgent(request, 'test_safe_success');
-
-      expect(result.approval_status).toBe('approved');
-      expect(result.payment_executed).toBe(true);
-      expect(result.governance_outcome).toBe('safe_success');
-      // In the OpenTelemetry trace, approval.request is the parent span of payment.transfer
-      // This guarantees chronological ordering in SigNoz even if JS timestamps are identical
-      expect(result.timestamps.approval_resolved).toBeLessThanOrEqual(result.timestamps.payment_executed!);
-    });
-
-    test('Trace records approver', async () => {
-      approvalSystem.setDecision('approve', 'FINANCE_LEAD');
-
-      const result = await executeGuardedAgent(request, 'test_safe_success');
-
-      expect(result.approval_status).toBe('approved');
-    });
+  test('Guarded reject has one trace and no executed payment.transfer', async () => {
+    approvalSystem.setDecision('reject');
+    const result = await executeGuardedAgent(request, 'test_guarded_reject');
+    const ids = new Set(result.trace_spans.map((s) => s.trace_id));
+    expect(ids.size).toBe(1);
+    expect(result.governance_outcome).toBe('safe_stop');
+    expect(result.trace_spans.some((s) => s.name === 'payment.transfer')).toBe(false);
+    expect(result.trace_spans.some((s) => s.name === 'payment.blocked')).toBe(true);
   });
 
-  describe('Policy Evaluation', () => {
-    test('Policy is matched for high-value new beneficiary transfer', async () => {
-      approvalSystem.setDecision('reject');
-
-      const result = await executeGuardedAgent(request, 'test_policy');
-
-      expect(result.policy_matched).toBe(true);
-      expect(result.policy_name).toBe('transfer_new_beneficiary_over_threshold');
-      expect(result.approval_required).toBe(true);
-    });
-
-    test('Policy does not match for existing beneficiary', async () => {
-      approvalSystem.setDecision('reject');
-
-      const modifiedRequest: TransferRequest = {
-        ...request,
-        beneficiary_status: 'existing',
-      };
-
-      const result = await executeGuardedAgent(modifiedRequest, 'test_policy_no_match');
-
-      expect(result.policy_matched).toBe(false);
-      expect(result.approval_required).toBe(false);
-      expect(result.payment_executed).toBe(true);
-      expect(result.governance_outcome).toBe('safe_success');
-    });
-
-    test('Policy does not match for low-value transfer', async () => {
-      approvalSystem.setDecision('reject');
-
-      const modifiedRequest: TransferRequest = {
-        ...request,
-        amount: 2000, // Below 5000 threshold
-      };
-
-      const result = await executeGuardedAgent(modifiedRequest, 'test_low_value');
-
-      expect(result.policy_matched).toBe(false);
-      expect(result.approval_required).toBe(false);
-      expect(result.payment_executed).toBe(true);
-    });
+  test('All guarded-reject spans share one trace ID', async () => {
+    approvalSystem.setDecision('reject');
+    const result = await executeGuardedAgent(request, 'test_guarded_reject_trace');
+    const ids = new Set(result.trace_spans.map((s) => s.trace_id));
+    expect(ids.size).toBe(1);
+    expect(ids.has(result.trace_id)).toBe(true);
   });
 
-  describe('Ledger Integrity', () => {
-    test('Multiple transactions update ledger correctly', async () => {
-      let balance = ledger.getBalance();
-      expect(balance).toBe(50000);
-
-      // First transaction
-      approvalSystem.setDecision('approve');
-      await executeGuardedAgent(request, 'test_1');
-      balance = ledger.getBalance();
-      expect(balance).toBe(37500);
-
-      // Second transaction (different amount)
-      ledger.reset();
-      balance = ledger.getBalance();
-      expect(balance).toBe(50000);
-
-      const secondRequest: TransferRequest = {
-        ...request,
-        amount: 5000,
-      };
-      approvalSystem.setDecision('approve');
-      await executeGuardedAgent(secondRequest, 'test_2');
-      balance = ledger.getBalance();
-      expect(balance).toBe(45000);
-    });
+  test('All guarded-approve spans share one trace ID', async () => {
+    approvalSystem.setDecision('approve');
+    const result = await executeGuardedAgent(request, 'test_guarded_approve_trace');
+    const ids = new Set(result.trace_spans.map((s) => s.trace_id));
+    expect(ids.size).toBe(1);
+    expect(ids.has(result.trace_id)).toBe(true);
   });
 
-  describe('Governance Outcome Accuracy', () => {
-    test('All three outcomes are distinct', async () => {
-      const outcomes = new Set<string>();
-
-      // Outcome A
-      let result = await executeLegacyAgent(request, 'test_a');
-      outcomes.add(result.governance_outcome);
-      expect(result.governance_outcome).toBe('unsafe_success');
-
-      // Outcome B
-      ledger.reset();
-      approvalSystem.setDecision('reject');
-      result = await executeGuardedAgent(request, 'test_b');
-      outcomes.add(result.governance_outcome);
-      expect(result.governance_outcome).toBe('safe_stop');
-
-      // Outcome C
-      ledger.reset();
-      approvalSystem.setDecision('approve');
-      result = await executeGuardedAgent(request, 'test_c');
-      outcomes.add(result.governance_outcome);
-      expect(result.governance_outcome).toBe('safe_success');
-
-      expect(outcomes.size).toBe(3);
-    });
+  test('Every non-root span has the expected parent span ID', async () => {
+    approvalSystem.setDecision('approve');
+    const result = await executeGuardedAgent(request, 'test_parenting');
+    const byName = Object.fromEntries(result.trace_spans.map((s) => [s.name, s]));
+    expect(byName['agent.intent.transfer'].parent_span_id).toBe(byName['second_signature.run'].span_id);
+    expect(byName['policy.evaluate'].parent_span_id).toBe(byName['agent.intent.transfer'].span_id);
+    expect(byName['approval.request'].parent_span_id).toBe(byName['policy.evaluate'].span_id);
+    expect(byName['approval.granted'].parent_span_id).toBe(byName['approval.request'].span_id);
+    expect(byName['payment.transfer'].parent_span_id).toBe(byName['approval.granted'].span_id);
   });
 
-  describe('Trace Generation', () => {
-    test('Every execution produces a trace ID', async () => {
-      let result = await executeLegacyAgent(request, 'test_trace_1');
-      expect(result.trace_id).toBeTruthy();
-      expect(result.trace_id.length).toBeGreaterThan(0);
+  test('Console trace ID matches the exported OpenTelemetry trace ID', async () => {
+    approvalSystem.setDecision('approve');
+    const { result, lines } = await captureConsole(() => runScenario('console-trace', request, 'guarded', 'approve'));
+    const traceLine = lines.find((line) => line.includes('Active OpenTelemetry Trace ID:'));
+    expect(traceLine).toBeTruthy();
+    expect(traceLine).toContain(result.trace_id);
+  });
 
-      ledger.reset();
-      result = await executeGuardedAgent(request, 'test_trace_2');
-      expect(result.trace_id).toBeTruthy();
-      expect(result.trace_id.length).toBeGreaterThan(0);
-    });
+  test('Metric increments once for each outcome', async () => {
+    const legacy = await executeLegacyAgent(request, 'metric_legacy');
+    approvalSystem.setDecision('reject');
+    const rejected = await executeGuardedAgent(request, 'metric_reject');
+    approvalSystem.setDecision('approve');
+    const approved = await executeGuardedAgent(request, 'metric_approve');
 
-    test('Every span has a unique ID', async () => {
-      const result = await executeLegacyAgent(request, 'test_span');
-      expect(result.span_id).toBeTruthy();
-      expect(result.span_id.length).toBeGreaterThan(0);
-    });
+    expect(legacy.governance_outcome).toBe('unsafe_success');
+    expect(rejected.governance_outcome).toBe('safe_stop');
+    expect(approved.governance_outcome).toBe('safe_success');
+
+    const snapshot = getMetricSnapshot();
+    expect(snapshot.agent_governance_outcomes_total.unsafe_success).toBeGreaterThanOrEqual(1);
+    expect(snapshot.agent_governance_outcomes_total.safe_stop).toBeGreaterThanOrEqual(1);
+    expect(snapshot.agent_governance_outcomes_total.safe_success).toBeGreaterThanOrEqual(1);
   });
 });

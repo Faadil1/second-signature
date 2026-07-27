@@ -5,3 +5,5 @@ dist/
 .DS_Store
 coverage/
 .nyc_output/
+foundry.tar.gz
+foundry_windows_amd64/

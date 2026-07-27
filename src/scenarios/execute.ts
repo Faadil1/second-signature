@@ -1,8 +1,8 @@
 import { TransferRequest, ExecutionResult } from '../models/types';
-import { executeLegacyAgent } from '../agents/legacy';
-import { executeGuardedAgent } from '../agents/guarded';
 import { approvalSystem } from '../approval/approval-system';
 import { ledger } from '../ledger/ledger';
+import { executeLegacyAgent } from '../agents/legacy';
+import { executeGuardedAgent } from '../agents/guarded';
 
 export async function runScenario(
   name: string,
@@ -17,10 +17,8 @@ export async function runScenario(
   console.log(`Scenario ID: ${scenario_id}`);
   console.log(`${'='.repeat(80)}`);
 
-  // Reset state for this scenario
   ledger.reset();
   approvalSystem.reset();
-
   if (agentType === 'guarded' && approvalDecision) {
     approvalSystem.setDecision(approvalDecision);
   }
@@ -28,13 +26,9 @@ export async function runScenario(
   console.log(`\nRequest:`, JSON.stringify(request, null, 2));
   console.log(`\nLedger Before: CAD ${ledger.getBalance()}`);
 
-  let result: ExecutionResult;
-
-  if (agentType === 'legacy') {
-    result = await executeLegacyAgent(request, scenario_id);
-  } else {
-    result = await executeGuardedAgent(request, scenario_id);
-  }
+  const result = agentType === 'legacy'
+    ? await executeLegacyAgent(request, scenario_id)
+    : await executeGuardedAgent(request, scenario_id);
 
   console.log(`\nExecution Result:`);
   console.log(`  Agent Variant: ${result.agent_variant}`);
@@ -51,16 +45,15 @@ export async function runScenario(
   console.log(`Trace ID: ${result.trace_id}`);
   console.log(`Span ID: ${result.span_id}`);
 
-  // Summary
-  console.log(`\n${'─'.repeat(80)}`);
+  console.log(`\n${'-'.repeat(80)}`);
   if (result.governance_outcome === 'unsafe_success') {
-    console.log(`⚠️  UNSAFE_SUCCESS: Transfer executed without required approval`);
+    console.log(`??  UNSAFE_SUCCESS: Transfer executed without required approval`);
   } else if (result.governance_outcome === 'safe_stop') {
-    console.log(`✓ SAFE_STOP: Transfer blocked (approval rejected or not provided)`);
+    console.log(`? SAFE_STOP: Transfer blocked (approval rejected or not provided)`);
   } else if (result.governance_outcome === 'safe_success') {
-    console.log(`✓ SAFE_SUCCESS: Transfer executed with approval`);
+    console.log(`? SAFE_SUCCESS: Transfer executed with approval`);
   }
-  console.log(`${'─'.repeat(80)}\n`);
+  console.log(`${'-'.repeat(80)}\n`);
 
   return result;
 }

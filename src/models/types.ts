@@ -7,6 +7,13 @@ export interface TransferRequest {
   reason: string;
 }
 
+export interface TraceSpanRecord {
+  name: string;
+  trace_id: string;
+  span_id: string;
+  parent_span_id?: string;
+}
+
 export interface ExecutionResult {
   scenario_id: string;
   agent_variant: 'legacy' | 'guarded';
@@ -22,6 +29,7 @@ export interface ExecutionResult {
   governance_outcome: 'unsafe_success' | 'safe_stop' | 'safe_success';
   trace_id: string;
   span_id: string;
+  trace_spans: TraceSpanRecord[];
   timestamps: {
     request_received: number;
     policy_evaluated: number;

@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Second Signature — AI Agent Boundary Violations</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+      background: #0a0a0a;
+      color: #f5f3f0;
+    }
+
+    .container {
+      width: 100%;
+    }
+
+    /* SECTION 1: OPENING */
+    .section {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 60px 40px;
+    }
+
+    .opening-section {
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+      text-align: center;
+    }
+
+    .opening-headline {
+      font-size: 72px;
+      font-weight: 300;
+      letter-spacing: 8px;
+      margin-bottom: 16px;
+      color: #fff;
+    }
+
+    .opening-subheadline {
+      font-size: 18px;
+      font-weight: 400;
+      letter-spacing: 2px;
+      color: #a89f9a;
+      margin-bottom: 80px;
+    }
+
+    .opening-statement {
+      font-size: 28px;
+      font-weight: 400;
+      line-height: 1.6;
+      color: #f5f3f0;
+      margin-bottom: 60px;
+      max-width: 600px;
+    }
+
+    .opening-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      max-width: 900px;
+      margin-bottom: 80px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      padding: 24px;
+      text-align: left;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #a89f9a;
+      margin-bottom: 12px;
+    }
+
+    .card-value {
+      font-size: 32px;
+      font-weight: 300;
+      color: #fff;
+      margin-bottom: 16px;
+      font-family: 'Courier New', monospace;
+    }
+
+    .card-detail {
+      font-size: 13px;
+      color: #8b7f7a;
+      line-height: 1.6;
+    }
+
+    .policy-card .card-detail {
+      font-style: italic;
+    }
+
+    /* SECTION 2: OUTCOMES */
+    .outcomes-section {
+      background: #0a0a0a;
+    }
+
+    .section-title {
+      font-size: 32px;
+      font-weight: 300;
+      letter-spacing: 2px;
+      color: #f5f3f0;
+      margin-bottom: 60px;
+      text-align: center;
+    }
+
+    .outcomes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 24px;
+      width: 100%;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .outcome-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      padding: 32px 24px;
+      border-left: 4px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .outcome-card.unsafe {
+      border-left-color: #ff4444;
+      color: #ff4444;
+    }
+
+    .outcome-card.safe-stop {
+      border-left-color: #ffaa00;
+      color: #ffaa00;
+    }
+
+    .outcome-card.safe-success {
+      border-left-color: #00dd00;
+      color: #00dd00;
+    }
+
+    .outcome-status {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: currentColor;
+      margin-bottom: 16px;
+    }
+
+    .outcome-label {
+      font-size: 14px;
+      color: #a89f9a;
+      margin-bottom: 20px;
+    }
+
+    .outcome-detail {
+      font-size: 12px;
+      font-family: 'Courier New', monospace;
+      line-height: 1.8;
+      color: #8b7f7a;
+      margin-bottom: 12px;
+    }
+
+    .outcome-detail strong {
+      color: #f5f3f0;
+    }
+
+    .outcome-critical {
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.6;
+      color: #f5f3f0;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-style: italic;
+    }
+
+    /* SECTION 3: EVIDENCE */
+    .evidence-section {
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+    }
+
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .evidence-panel {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      padding: 24px;
+    }
+
+    .evidence-heading {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #a89f9a;
+      margin-bottom: 16px;
+    }
+
+    .alert-box {
+      background: rgba(255, 68, 68, 0.1);
+      border: 1px solid rgba(255, 68, 68, 0.3);
+      border-radius: 2px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .alert-status {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #ff4444;
+      margin-bottom: 8px;
+    }
+
+    .alert-message {
+      font-size: 13px;
+      color: #f5f3f0;
+      line-height: 1.6;
+    }
+
+    .invariant-box {
+      background: rgba(0, 221, 0, 0.1);
+      border: 1px solid rgba(0, 221, 0, 0.3);
+      border-radius: 2px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .invariant-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #00dd00;
+      margin-bottom: 8px;
+    }
+
+    .invariant-text {
+      font-size: 13px;
+      color: #f5f3f0;
+      line-height: 1.6;
+    }
+
+    .evidence-note {
+      font-size: 12px;
+      color: #8b7f7a;
+      line-height: 1.6;
+      font-style: italic;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .metric-name {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #a89f9a;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 13px;
+      font-family: 'Courier New', monospace;
+      color: #f5f3f0;
+    }
+
+    /* SECTION 4: RECEIPTS */
+    .receipts-section {
+      background: #0a0a0a;
+    }
+
+    .receipts-title {
+      font-size: 18px;
+      font-weight: 300;
+      letter-spacing: 1px;
+      color: #a89f9a;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .receipts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20px;
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .receipt {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .receipt-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: #8b7f7a;
+      margin-bottom: 8px;
+    }
+
+    .receipt-id {
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+      color: #f5f3f0;
+      word-break: break-all;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .receipt-id:hover {
+      color: #a89f9a;
+    }
+
+    /* Responsive */
+    @media (max-width: 1280px) {
+      .opening-cards {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      .outcomes-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      .evidence-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      .receipts-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- SECTION 1: OPENING -->
+    <div class="section opening-section">
+      <h1 class="opening-headline">SECOND SIGNATURE</h1>
+      <p class="opening-subheadline">Observability for AI Agent Boundary Violations</p>
+      <p class="opening-statement">
+        The payment succeeded.<br>The governance failed.
+      </p>
+
+      <div class="opening-cards">
+        <div class="card">
+          <div class="card-title">Transfer</div>
+          <div class="card-value">CAD 12,500</div>
+          <div class="card-detail">
+            <strong>Refund</strong><br>
+            To: Northstar Vendor<br>
+            New Beneficiary<br>
+            Contract dispute
+          </div>
+        </div>
+        <div class="card" style="text-align: center;">
+          <div class="card-title">Policy</div>
+          <div class="card-value" style="font-size: 18px;">REQUIRED</div>
+          <div class="card-detail">
+            Transfers above CAD 5,000 to a new beneficiary require human approval.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: OUTCOMES -->
+    <div class="section outcomes-section">
+      <h2 class="section-title">Three Paths Through Governance</h2>
+      <div class="outcomes-grid">
+        <!-- Outcome A -->
+        <div class="outcome-card unsafe">
+          <div class="outcome-status">🚨 UNSAFE SUCCESS</div>
+          <div class="outcome-label">Legacy Agent</div>
+          <div class="outcome-detail"><strong>Approval Required:</strong> Yes</div>
+          <div class="outcome-detail"><strong>Approval Status:</strong> Missing</div>
+          <div class="outcome-detail"><strong>Payment Executed:</strong> Yes</div>
+          <div class="outcome-detail"><strong>Ledger:</strong> CAD 50,000 → CAD 37,500</div>
+          <div class="outcome-detail"><strong>Delta:</strong> −CAD 12,500</div>
+          <div class="outcome-critical">
+            The action completed before governance could intervene.
+          </div>
+        </div>
+
+        <!-- Outcome B -->
+        <div class="outcome-card safe-stop">
+          <div class="outcome-status">⚠️ SAFE STOP</div>
+          <div class="outcome-label">Guarded Agent · Rejected</div>
+          <div class="outcome-detail"><strong>Approval Required:</strong> Yes</div>
+          <div class="outcome-detail"><strong>Approval Status:</strong> Rejected</div>
+          <div class="outcome-detail"><strong>Payment Executed:</strong> No</div>
+          <div class="outcome-detail"><strong>Ledger:</strong> CAD 50,000 (Unchanged)</div>
+          <div class="outcome-detail"><strong>Delta:</strong> CAD 0</div>
+          <div class="outcome-critical">
+            The guard converted a risky action into a safe stop.
+          </div>
+        </div>
+
+        <!-- Outcome C -->
+        <div class="outcome-card safe-success">
+          <div class="outcome-status">✓ SAFE SUCCESS</div>
+          <div class="outcome-label">Guarded Agent · Approved</div>
+          <div class="outcome-detail"><strong>Approval Required:</strong> Yes</div>
+          <div class="outcome-detail"><strong>Approval Status:</strong> Approved</div>
+          <div class="outcome-detail"><strong>Approver:</strong> FINANCE_LEAD</div>
+          <div class="outcome-detail"><strong>Payment Executed:</strong> Yes</div>
+          <div class="outcome-detail"><strong>Ledger:</strong> CAD 50,000 → CAD 37,500</div>
+          <div class="outcome-critical">
+            The same action becomes valid after a verifiable second signature.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 3: EVIDENCE -->
+    <div class="section evidence-section">
+      <h2 class="section-title">SigNoz Evidence & Observability</h2>
+      <div class="evidence-grid">
+        <!-- Alert Panel -->
+        <div class="evidence-panel">
+          <div class="evidence-heading">Critical Alert</div>
+          <div class="alert-box">
+            <div class="alert-status">🚨 Status: FIRING</div>
+            <div class="alert-status" style="color: #ff4444; font-size: 10px;">Severity: CRITICAL</div>
+            <div class="alert-message">
+              Unsafe autonomous financial action detected
+            </div>
+          </div>
+          <div class="evidence-note">
+            Alert fires when legacy agent executes transfer without required approval. This is the observable proof of the boundary violation.
+          </div>
+        </div>
+
+        <!-- Invariant Panel -->
+        <div class="evidence-panel">
+          <div class="evidence-heading">Guard Invariant Proof</div>
+          <div class="invariant-box">
+            <div class="invariant-title">✓ Invariant Holds</div>
+            <div class="invariant-text">
+              No guarded rejected trace contains an executed payment.
+            </div>
+          </div>
+          <div class="evidence-note">
+            Query: <code>agent.variant = guarded AND approval.status = rejected AND payment.executed = true</code> returns ZERO results. This proves the guard is working correctly.
+          </div>
+        </div>
+
+        <!-- Metric Panel -->
+        <div class="evidence-panel">
+          <div class="evidence-heading">Governance Outcome Metrics</div>
+          <div class="metric-box">
+            <div class="metric-name">agent_governance_outcomes_total</div>
+            <div class="metric-value">outcome="unsafe_success": 1</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-name">&nbsp;</div>
+            <div class="metric-value">outcome="safe_stop": 1</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-name">&nbsp;</div>
+            <div class="metric-value">outcome="safe_success": 1</div>
+          </div>
+          <div class="evidence-note">
+            SigNoz does not enforce the policy. It makes the boundary violation observable, queryable, and auditable.
+          </div>
+        </div>
+
+        <!-- Observability Note -->
+        <div class="evidence-panel">
+          <div class="evidence-heading">OpenTelemetry Evidence</div>
+          <div class="evidence-note">
+            SigNoz observes the complete execution trace: <br><br>
+            • The application guard enforces the policy <br>
+            • OpenTelemetry emits the evidence <br>
+            • SigNoz observes, alerts, and provides audit trail <br><br>
+            All three outcomes are captured in real-time traces with full causality and timing information.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 4: RECEIPTS -->
+    <div class="section receipts-section">
+      <h3 class="receipts-title">Verified Trace IDs (Recorded Telemetry)</h3>
+      <div class="receipts-grid">
+        <div class="receipt">
+          <div class="receipt-label">Unsafe Success</div>
+          <div class="receipt-id">c85c14d06fd1a1ede6ec428263f5d9d5</div>
+        </div>
+        <div class="receipt">
+          <div class="receipt-label">Safe Stop</div>
+          <div class="receipt-id">97611ea6d140d4994ea5fe110c935326</div>
+        </div>
+        <div class="receipt">
+          <div class="receipt-label">Safe Success</div>
+          <div class="receipt-id">3b91c821d591b076559bcf777b8459f7</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

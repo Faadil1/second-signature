@@ -1,8 +1,9 @@
 import 'dotenv/config';
 import { initializeOTel, exportTraces } from './otel/instrumentation';
+import { getMetrics } from './otel/metrics';
 
-// Initialize OpenTelemetry first (before any other code)
 initializeOTel();
+getMetrics();
 
 import { runScenario } from './scenarios/execute';
 
@@ -17,10 +18,10 @@ const REQUEST = {
 
 async function main() {
   console.log('');
-  console.log('╔════════════════════════════════════════════════════════════════════════════════╗');
-  console.log('║                          SECOND SIGNATURE DEMO                                 ║');
-  console.log('║   Observability for AI Agent Boundary Violations                              ║');
-  console.log('╚════════════════════════════════════════════════════════════════════════════════╝');
+  console.log('+--------------------------------------------------------------------------------+');
+  console.log('�                          SECOND SIGNATURE DEMO                                 �');
+  console.log('�   Observability for AI Agent Boundary Violations                              �');
+  console.log('+--------------------------------------------------------------------------------+');
   console.log('');
   console.log('Policy: Transfers > CAD 5,000 to new beneficiary require human approval');
   console.log('');
@@ -67,18 +68,16 @@ async function main() {
     console.log(`Description: ${scenario.description}`);
     const result = await scenario.run();
     results.push(result);
-    // Small delay between scenarios to ensure traces are flushed
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
-  // Summary table
   console.log('\n');
-  console.log('╔════════════════════════════════════════════════════════════════════════════════╗');
-  console.log('║                            EXECUTION SUMMARY                                   ║');
-  console.log('╚════════════════════════════════════════════════════════════════════════════════╝');
+  console.log('+--------------------------------------------------------------------------------+');
+  console.log('�                            EXECUTION SUMMARY                                   �');
+  console.log('+--------------------------------------------------------------------------------+');
   console.log('');
   console.log('Outcome'.padEnd(20), 'Agent'.padEnd(12), 'Executed'.padEnd(12), 'Ledger Delta'.padEnd(15), 'Trace ID');
-  console.log('─'.repeat(80));
+  console.log('-'.repeat(80));
 
   for (const result of results) {
     const outcome = result.governance_outcome.toUpperCase().padEnd(20);
@@ -91,7 +90,7 @@ async function main() {
   }
 
   console.log('');
-  console.log('═'.repeat(80));
+  console.log('-'.repeat(80));
   console.log('');
   console.log('All scenarios completed. Exporting traces to SigNoz...');
   console.log('');
@@ -101,12 +100,11 @@ async function main() {
   }
   console.log('');
 
-  // Export traces to SigNoz
   try {
     await exportTraces();
-    console.log('✓ Traces exported successfully to SigNoz');
+    console.log('? Traces exported successfully to SigNoz');
   } catch (error) {
-    console.error('⚠ Failed to export traces:', error instanceof Error ? error.message : error);
+    console.error('? Failed to export traces:', error instanceof Error ? error.message : error);
   }
 
   console.log('');
